@@ -61,28 +61,6 @@
 
 			</div>
 		</div>
-		<!-- FACEBOOK INFORMATION -->
-		<div class="col-sm-6">
-			<div class="well">
-				<h3 class="text-primary"><svg class="fa-facebook" fill="#428bca"><use xlink:href="#fa-facebook"></use></svg> Facebook</h3>
-
-				<!-- check if the user has this token (is the user authenticated with this social account) -->
-				<% if (user.facebook.token) { %>
-					<p>
-						<strong>id</strong>: <%= user.facebook.id %><br>
-						<strong>email</strong>: <%= user.facebook.email %><br>
-						<strong>name</strong>: <%= user.facebook.name %><br>
-					</p>
-
-					<a href="/unlink/facebook" class="btn btn-primary">Unlink</a>
-				<% } else { %>
-					<a href="/connect/facebook" class="btn btn-primary">Connect Facebook</a>
-				<% } %>
-
-			</div>
-		</div>
-	</div>
-	<div class="row">
 		<!-- TWITTER INFORMATION -->
 		<div class="col-sm-6">
 			<div class="well">

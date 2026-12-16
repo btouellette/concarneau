@@ -27,7 +27,7 @@ module.exports = function(app, passport) {
 	});
 
 	// LOGOUT ==============================
-	app.get('/logout', function(req, res) {
+	app.get('/logout', function(req, res, next) {
 		req.logout(function(err) {
 			if(err) {
 				return next(err);
@@ -171,6 +171,10 @@ module.exports = function(app, passport) {
 		const email = req.body.email;
 		const password = req.body.password;
 		const passwordResetToken = req.body.prt;
+		if (typeof passwordResetToken !== 'string' || !/^[a-f0-9]{40}$/.test(passwordResetToken) ||
+			typeof email !== 'string' || typeof password !== 'string' || !password) {
+			return res.sendStatus(400);
+		}
 		User.findOneAndUpdate({
 			'local.email': email.toLowerCase(),
 			'local.passwordResetToken': passwordResetToken,
@@ -205,18 +209,6 @@ module.exports = function(app, passport) {
 			});
 		});
 	});
-
-	// facebook -------------------------------
-
-	// send to facebook to do the authentication
-	app.get('/auth/facebook', passport.authenticate('facebook', { scope : 'email' }));
-
-	// handle the callback after facebook has authenticated the user
-	app.get('/auth/facebook/callback',
-		passport.authenticate('facebook', {
-			successRedirect : '/game',
-			failureRedirect : '/'
-		}));
 
 	// twitter --------------------------------
 
@@ -257,18 +249,6 @@ module.exports = function(app, passport) {
 		failureFlash : true // allow flash messages
 	}));
 
-	// facebook -------------------------------
-
-	// send to facebook to do the authentication
-	app.get('/connect/facebook', passport.authorize('facebook', { scope : ['email'] }));
-
-	// handle the callback after facebook has authorized the user
-	app.get('/connect/facebook/callback',
-		passport.authorize('facebook', {
-			successRedirect : '/profile',
-			failureRedirect : '/'
-		}));
-
 	// twitter --------------------------------
 
 	// send to twitter to do the authentication
@@ -302,7 +282,7 @@ module.exports = function(app, passport) {
 // user account will stay active in case they want to reconnect in the future
 
 	// local -----------------------------------
-	app.get('/unlink/local', function(req, res) {
+	app.get('/unlink/local', isLoggedIn, function(req, res) {
 		var user            = req.user;
 		user.local.email    = undefined;
 		user.local.password = undefined;
@@ -311,17 +291,8 @@ module.exports = function(app, passport) {
 		});
 	});
 
-	// facebook -------------------------------
-	app.get('/unlink/facebook', function(req, res) {
-		var user            = req.user;
-		user.facebook.token = undefined;
-		user.save(function(err) {
-			res.redirect('/profile');
-		});
-	});
-
 	// twitter --------------------------------
-	app.get('/unlink/twitter', function(req, res) {
+	app.get('/unlink/twitter', isLoggedIn, function(req, res) {
 		var user           = req.user;
 		user.twitter.token = undefined;
 		user.save(function(err) {
@@ -330,7 +301,7 @@ module.exports = function(app, passport) {
 	});
 
 	// google ---------------------------------
-	app.get('/unlink/google', function(req, res) {
+	app.get('/unlink/google', isLoggedIn, function(req, res) {
 		var user          = req.user;
 		user.google.token = undefined;
 		user.save(function(err) {

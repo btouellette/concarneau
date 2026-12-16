@@ -1,6 +1,6 @@
 // load the things we need
 var mongoose = require('mongoose');
-var bcrypt   = require('bcrypt-nodejs');
+var bcrypt   = require('bcryptjs');
 
 //TODO: if linked to fb/twitter/google find friends by contacts
 
@@ -43,12 +43,12 @@ var userSchema = mongoose.Schema({
 
 // generating a hash
 userSchema.statics.generateHash = function(password) {
-    return bcrypt.hashSync(password, bcrypt.genSaltSync(8), null);
+    return bcrypt.hashSync(password, 10);
 };
 
 // checking if password is valid
 userSchema.methods.validPassword = function(password) {
-    return bcrypt.compareSync(password, this.local.password);
+    return typeof this.local.password === "string" && bcrypt.compareSync(password, this.local.password);
 };
 
 // create the model for users and expose it to our app
