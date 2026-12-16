@@ -10,11 +10,6 @@ if(process.env.C9_PROJECT) {
 	require('./config/c9');
 }
 
-// if configured to use newrelic connect to it
-if(process.env.NEW_RELIC_LICENSE_KEY) {
-	require('newrelic');
-}
-
 var port = process.env.PORT || 8080;
 
 // if we're behind an http proxy set up all requests to go through it
@@ -38,14 +33,6 @@ var passport     = require('passport');
 var flash        = require('connect-flash');
 var configDB     = require('./config/database');
 var MongoStore   = require('connect-mongo')(session);
-
-// add Sentry handler first if configured
-if(process.env.SENTRY_DSN) {
-	var raven = require('raven');
-	var client = new raven.Client(process.env.SENTRY_DSN);
-	client.patchGlobal();
-	app.use(raven.middleware.express.requestHandler(process.env.SENTRY_DSN));
-}
 
 // configuration ===============================================================
 if(process.env.MONGOOSE_DEBUG) {
@@ -123,17 +110,7 @@ process.on('uncaughtException', function (err) {
 
 // routes ======================================================================
 // load our routes and pass in our app and fully configured passport
-require('./app/routes')(app, passport, client);
-
-if(process.env.SENTRY_DSN) {
-	app.use(raven.middleware.express.errorHandler(process.env.SENTRY_DSN));
-	app.use(function onError(err, req, res, next) {
-		// The error id is attached to `res.sentry` to be returned
-		// and optionally displayed to the user for support.
-		res.statusCode = 500;
-		res.end(res.sentry+'\n');
-	});
-}
+require('./app/routes')(app, passport);
 
 // launch ======================================================================
 var server = app.listen(port);

@@ -1,13 +1,13 @@
-# Dockerfile
-
-FROM node:16
+FROM node:22-bookworm-slim
 WORKDIR /opt/concarneau
-COPY package*.json ./
-RUN npm install
-RUN useradd -m -s /bin/bash concarneau-user
-COPY . ./
-RUN npm install --save pm2
-RUN chown -R concarneau-user /opt/concarneau
-USER concarneau-user
+ENV NODE_ENV=production PORT=8081 CONCARNEAU_STAGING=true
+COPY package.json ./
+RUN npm install --omit=dev --ignore-scripts && npm cache clean --force
+COPY app ./app
+COPY config ./config
+COPY content ./content
+COPY views ./views
+COPY server.js ./
+USER node
 EXPOSE 8081
-CMD [ "npm", "run", "pm2-staging" ]
+CMD ["node", "server.js"]

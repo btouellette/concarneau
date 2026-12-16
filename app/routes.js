@@ -6,14 +6,13 @@ var mailer = require('./mailer');
 
 //TODO: confirm e-mail before allowing into game
 
-module.exports = function(app, passport, client) {
+module.exports = function(app, passport) {
 
 // normal routes ===============================================================
 
 	// show the home page (will also have our login links)
 	app.get('/', function(req, res) {
 		if(req.isAuthenticated()) {
-			if(process.env.SENTRY_DSN) { client.setUserContext({ user: req.user}); }
 			res.redirect('/game');
 		} else {
 			res.render('index.ejs');
@@ -87,7 +86,6 @@ module.exports = function(app, passport, client) {
 	});
 
 	app.get('/game', [isLoggedIn, hasUsername], function(req, res) {
-		if(process.env.SENTRY_DSN) { client.setUserContext({ user: req.user}); }
 		res.render('game.ejs', {
 			user : req.user
 		});
@@ -128,7 +126,6 @@ module.exports = function(app, passport, client) {
 	// show the forgot password form
 	app.get('/forgot', function(req, res) {
 		if(req.isAuthenticated()) {
-			if(process.env.SENTRY_DSN) { client.setUserContext({ user: req.user}); }
 			res.redirect('/game');
 		} else {
 			res.render('forgot.ejs', { message: req.flash('forgotPasswordMessage') });

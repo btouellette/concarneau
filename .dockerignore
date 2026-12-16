@@ -1,3 +1,6 @@
 .git
 .gitignore
 node_modules/
+
+config/secret*
+*.env

@@ -17,7 +17,6 @@
     "helmet": "^3.8.1",
     "mongoose": "^6.7.3",
     "moniker": "^0.1.2",
-    "newrelic": "^6.11.0",
     "nodemailer": "^6.8.0",
     "nodemailer-smtp-transport": "^2.7.4",
     "passport": "^0.6.0",
@@ -25,8 +24,6 @@
     "passport-google-oauth": "^1.0.0",
     "passport-local": "^1.0.0",
     "passport-twitter": "^1.0.4",
-    "pm2": "^5.2.2",
-    "raven": "^0.12.3",
     "tunnel": "^0.0.4",
     "twit": "^2.2.9",
     "utf-8-validate": "^5.0.4",
@@ -39,9 +36,7 @@
   },
   "scripts": {
     "lint": "eslint app",
-    "start": "node server.js",
-    "pm2": "pm2 start processes.json --no-daemon",
-    "pm2-staging": "pm2 start processes-staging.json --no-daemon"
+    "start": "node server.js"
   },
   "description": "Multiplayer web game using the same rules as Carcassone. Currently supports the base game and the Inns and Cathedrals expansion.",
   "version": "1.0.0",
@@ -54,5 +49,8 @@
   "bugs": {
     "url": "https://github.com/btouellette/concarneau/issues"
   },
-  "homepage": "https://github.com/btouellette/concarneau#readme"
+  "homepage": "https://github.com/btouellette/concarneau#readme",
+  "engines": {
+    "node": ">=22.20"
+  }
 }
