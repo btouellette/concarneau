@@ -54,13 +54,16 @@
 						<strong>email</strong>: <%= user.local.email %><br>
 					</p>
 
-					<a href="/unlink/local" class="btn btn-default">Unlink</a>
+					<% if (!localOnly) { %>
+						<a href="/unlink/local" class="btn btn-default">Unlink</a>
+					<% } %>
 				<% } else { %>
 					<a href="/connect/local" class="btn btn-default">Connect Local</a>
 				<% } %>
 
 			</div>
 		</div>
+		<% if (!localOnly) { %>
 		<!-- TWITTER INFORMATION -->
 		<div class="col-sm-6">
 			<div class="well">
@@ -99,6 +102,7 @@
 
 			</div>
 		</div>
+		<% } %>
 	</div>
 </div>
 </div>

@@ -73,6 +73,7 @@
 	<div id="settings-menu">
 		<span class="menu-header">SETTINGS</span>
 		<a href="/profile">Profile</a>
+		<% if (!localOnly) { %>
 		<div class="checkbox">
 			<label>
 				<input type="checkbox"
@@ -91,6 +92,7 @@
 			</label>
 			<%- !user.twitter.username ? '(requires Twitter login linked in Profile)' : '' %>
 		</div>
+		<% } %>
 		<div class="checkbox">
 			<label>
 				<input id="sound-notifications-checkbox"

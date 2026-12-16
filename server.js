@@ -24,6 +24,7 @@ if(process.env.HTTP_PROXY) {
 var express      = require('express');
 var helmet       = require('helmet');
 var app          = express();
+app.locals.localOnly = process.env.LOCAL_ACCOUNTS_ONLY === 'true';
 var session      = require('express-session');
 var compression  = require('compression');
 var mongoose     = require('mongoose');

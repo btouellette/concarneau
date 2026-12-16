@@ -1,0 +1,32 @@
+name: concarneau-local
+services:
+  mongo:
+    image: mongo:8
+    volumes:
+      - games:/data/db
+  app:
+    build: .
+    environment:
+      MONGO_URI: mongodb://mongo:27017/concarneau
+      SERVER_URL: https://localhost:8443
+      LOCAL_ACCOUNTS_ONLY: "true"
+    command:
+      - node
+      - -e
+      - |
+        process.env.EXPRESS_SESSION_SECRET = require('node:crypto').randomBytes(32).toString('hex');
+        require('./server');
+    depends_on:
+      - mongo
+  proxy:
+    image: caddy:2-alpine
+    command: ["caddy", "reverse-proxy", "--from", "https://localhost:8443", "--to", "app:8082", "--internal-certs"]
+    ports:
+      - "127.0.0.1:8443:8443"
+    volumes:
+      - certificates:/data
+    depends_on:
+      - app
+volumes:
+  games:
+  certificates:

@@ -18,7 +18,8 @@ var User = require('./models/user');
 const validId = id => typeof id === 'string' && /^[0-9a-f]{24}$/i.test(id);
 var userToSocket = {};
 
-var twitter = new TwitterApi({
+const localOnly = process.env.LOCAL_ACCOUNTS_ONLY === 'true';
+var twitter = localOnly ? null : new TwitterApi({
 	appKey: auth.twitterAuth.consumerKey,
 	appSecret: auth.twitterAuth.consumerSecret,
 	accessToken: auth.twitterAuth.accessToken,
@@ -230,7 +231,7 @@ module.exports = function(server, sessionMiddleware) {
 										}
 										console.log(`[${currentUser.username}] - sending notifications`);
 										// send notification to user if the user has changed and they are not actively connected
-										if(activeUser && !userToSocket[activeUser._id] && activeUser.username !== previousUser.username) {
+										if(!localOnly && activeUser && !userToSocket[activeUser._id] && activeUser.username !== previousUser.username) {
 											var activeEmail = activeUser.local.email || activeUser.google.email || activeUser.facebook.email;
 											// send e-mail notification if we have a valid e-mail and the user has the option enabled
 											if(activeEmail && activeUser.email_notifications) {

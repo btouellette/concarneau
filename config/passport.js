@@ -46,6 +46,8 @@ module.exports = function(passport) {
 		}
 	}));
 
+	if (process.env.LOCAL_ACCOUNTS_ONLY === 'true') return;
+
 	async function socialLogin(req, provider, account, done) {
 		try {
 			if (!account.id) return done(null, false);

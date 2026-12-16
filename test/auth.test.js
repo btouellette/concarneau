@@ -66,4 +66,17 @@ test('OAuth callback, signed sessions and WebSocket origin policy', async t => {
 	assert.equal(await verify(staging, cookie), 403);
 	assert.equal(await verify(prod, cookie, true), 403);
 	assert.equal(await verify(staging, cookie, true), 101);
+
+	const previous = { LOCAL_ACCOUNTS_ONLY: process.env.LOCAL_ACCOUNTS_ONLY, SERVER_URL: process.env.SERVER_URL };
+	t.after(() => {
+		for (const [key, value] of Object.entries(previous)) {
+			if (value === undefined) delete process.env[key];
+			else process.env[key] = value;
+		}
+	});
+	process.env.LOCAL_ACCOUNTS_ONLY = 'true';
+	process.env.SERVER_URL = 'https://localhost:8443';
+	assert.equal(await verify('https://localhost:8443', cookie), 101);
+	assert.equal(await verify('https://localhost:8444', cookie), 403);
+	assert.equal(await verify(prod, cookie), 403);
 });

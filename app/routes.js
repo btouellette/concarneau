@@ -120,6 +120,9 @@ module.exports = function(app, passport) {
 		failureFlash : true // allow flash messages
 	}));
 
+	// Password reset, social login and account linking require external services.
+	if (app.locals.localOnly) return;
+
 	// FORGOT =================================
 	// show the forgot password form
 	app.get('/forgot', function(req, res) {
