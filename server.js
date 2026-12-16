@@ -24,7 +24,6 @@ if(process.env.HTTP_PROXY) {
 var express      = require('express');
 var helmet       = require('helmet');
 var app          = express();
-var cookieParser = require('cookie-parser');
 var bodyParser   = require('body-parser');
 var session      = require('express-session');
 var compression  = require('compression');
@@ -33,6 +32,8 @@ var passport     = require('passport');
 var flash        = require('connect-flash');
 var configDB     = require('./config/database');
 var MongoStore   = require('connect-mongo')(session);
+
+if (!process.env.EXPRESS_SESSION_SECRET) throw new Error('Missing session secret');
 
 // configuration ===============================================================
 if(process.env.MONGOOSE_DEBUG) {
@@ -65,7 +66,7 @@ app.set('view engine', 'ejs'); // set up ejs for templating
 
 if(!process.env.C9_PROJECT) {
 	// redirect to https if the request isn't secured
-	app.set('trust proxy', true);
+	app.set('trust proxy', 1);
 	// disabled as dns redirect + nginx-proxy is handling https
 	if(process.env.ENFORCE_HTTPS) {
 		app.use(function(req, res, next) {
@@ -81,7 +82,6 @@ if(!process.env.C9_PROJECT) {
 	app.set('views', '/home/ubuntu/workspace/views');
 }
 app.use(compression());
-app.use(cookieParser()); // read cookies (needed for auth)
 app.use(bodyParser.json());
 app.use(bodyParser.urlencoded({ extended: true })); // get info from html forms
 //TODO: consider using static cache (https://github.com/isaacs/st)
@@ -89,16 +89,25 @@ app.use(bodyParser.urlencoded({ extended: true })); // get info from html forms
 app.use('/content', express.static(__dirname + '/content', { maxAge: 604800000 }));
 
 // required for passport
-process.env.EXPRESS_SESSION_SECRET = process.env.EXPRESS_SESSION_SECRET ||
-                                     'ilovescotchscotchyscotchscotch';
-app.use(session({
+const sessionMiddleware = session({
 	secret: process.env.EXPRESS_SESSION_SECRET,
-	cookie: { maxAge: 31536000 },
+	cookie: { maxAge: 31536000, secure: true, httpOnly: true, sameSite: 'lax' },
 	key: 'express.sid',
 	store: sessionStore,
 	resave: false,
 	saveUninitialized: false
-})); // session secret
+});
+app.use(sessionMiddleware);
+// Stored sessions created before the upgrade still carry the old cookie settings.
+app.use((req, res, next) => {
+	if (req.session?.cookie && (!req.session.cookie.secure || req.session.cookie.sameSite !== 'lax')) {
+		req.session.cookie.secure = true;
+		req.session.cookie.sameSite = 'lax';
+		req.session.cookie.expires = new Date(Date.now() + 31536000);
+		req.session.cookieUpgraded = true;
+	}
+	next();
+});
 app.use(passport.initialize());
 app.use(passport.session()); // persistent login sessions
 app.use(flash()); // use connect-flash for flash messages stored in session
@@ -116,4 +125,4 @@ require('./app/routes')(app, passport);
 var server = app.listen(port);
 console.log('Server listening on port ' + port);
 
-require('./app/gameserver')(server, sessionStore);
+require('./app/gameserver')(server, sessionMiddleware);
