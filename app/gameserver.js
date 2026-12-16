@@ -1,5 +1,5 @@
 /* jslint smarttabs:true */
-var twit = require('twit'); // TODO: this is not supported any longer, replace with https://github.com/draftbit/twitter-lite
+const { TwitterApi } = require('twitter-api-v2');
 var auth = require('../config/auth');
 var mailer = require('./mailer');
 
@@ -16,11 +16,11 @@ var User = require('./models/user');
 //TODO: send e-mail on game start not just on turn start (to active player if not current user)
 var userToSocket = {};
 
-var twitter = new twit({
-	consumer_key: auth.twitterAuth.consumerKey,
-	consumer_secret: auth.twitterAuth.consumerSecret,
-	access_token: auth.twitterAuth.accessToken,
-	access_token_secret: auth.twitterAuth.accessTokenSecret
+var twitter = new TwitterApi({
+	appKey: auth.twitterAuth.consumerKey,
+	appSecret: auth.twitterAuth.consumerSecret,
+	accessToken: auth.twitterAuth.accessToken,
+	accessSecret: auth.twitterAuth.accessTokenSecret
 });
 
 module.exports = function(server, sessionMiddleware) {
@@ -228,11 +228,8 @@ module.exports = function(server, sessionMiddleware) {
 											// send twitter notification if we have a valid twitter handle and the user has the option enabled
 											if(activeUser.twitter.username && activeUser.twitter_notifications) {
 												console.log(`[${currentUser.username}] - tweeting`);
-												twitter.post('statuses/update', { status: '@' + activeUser.twitter.username + ' There is a Concarneau game where it is your turn: ' + process.env.SERVER_URL + '?' + Math.floor(Math.random()*1000000) }, function(err) {
-													if(err) {
-														console.log('twitter failed: ' + err);
-													}
-												});
+												twitter.v2.tweet('@' + activeUser.twitter.username + ' There is a Concarneau game where it is your turn: ' + process.env.SERVER_URL + '?' + Math.floor(Math.random()*1000000))
+												.catch(() => console.error('Twitter notification failed'));
 											}
 										}
 										console.log(`[${currentUser.username}] - getting users`);
