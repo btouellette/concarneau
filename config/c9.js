@@ -1,4 +1,4 @@
-var argv = require('yargs').argv;
+var argv = require('yargs/yargs')(process.argv.slice(2)).parse();
 
 process.env.FACEBOOK_SECRET = argv.FACEBOOK_SECRET;
 process.env.TWITTER_SECRET = argv.TWITTER_SECRET;
