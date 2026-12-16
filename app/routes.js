@@ -1,5 +1,5 @@
+const dbResult = require('./db-result');
 var User = require('./models/user');
-const {parse, stringify} = require('flatted/cjs');
 var crypto = require('crypto');
 var ejs = require('ejs');
 var mailer = require('./mailer');
@@ -49,16 +49,14 @@ module.exports = function(app, passport) {
 
 	// process the username form
 	app.post('/username', isLoggedIn, function(req, res) {
-		//console.log(req.headers['x-request-id'] + ' - selecting new username - ' + stringify(req));
 		if(!req.user.username) {
 			var username = req.body.username.toLowerCase();
 			console.log(req.headers['x-request-id'] + ' - testing valid');
 			if(/^[a-z0-9_]{1,12}$/.test(username)) {
 				console.log(req.headers['x-request-id'] + ' - setting username');
-				User.findByIdAndUpdate(req.user._id, { $set: { username: username }}, function(err) {
+				dbResult(User.findByIdAndUpdate(req.user._id, { $set: { username: username }}), function(err) {
 					console.log(req.headers['x-request-id'] + ' - setting username callback');
 					if(err) {
-						console.log(req.headers['x-request-id'] + ' - username callback error - ' + stringify(err));
 						if(err && err.lastErrorObject && err.lastErrorObject.code === 11001 ||
 							 err && err.code === 11000) {
 							console.log(req.headers['x-request-id'] + ' - setting username callback error taken');
@@ -138,7 +136,7 @@ module.exports = function(app, passport) {
 		if (email) {
 			const passwordResetToken = crypto.randomBytes(20).toString('hex');
 			const passwordResetExpiration = Date.now() + 3600000*12; // expires after 12 hour
-			User.findOneAndUpdate({ 'local.email': email.toLowerCase() }, { 'local.passwordResetToken': passwordResetToken, 'local.passwordResetExpiration': passwordResetExpiration }, function(err, user) {
+			dbResult(User.findOneAndUpdate({ 'local.email': email.toLowerCase() }, { 'local.passwordResetToken': passwordResetToken, 'local.passwordResetExpiration': passwordResetExpiration }), function(err, user) {
 				ejs.renderFile('views/password-reset.ejs', { serverURL: process.env.SERVER_URL, passwordResetToken: passwordResetToken }, function(err, html) {
 					if (!err && user) {
 						mailer.sendMail({
@@ -175,7 +173,7 @@ module.exports = function(app, passport) {
 			typeof email !== 'string' || typeof password !== 'string' || !password) {
 			return res.sendStatus(400);
 		}
-		User.findOneAndUpdate({
+		dbResult(User.findOneAndUpdate({
 			'local.email': email.toLowerCase(),
 			'local.passwordResetToken': passwordResetToken,
 			'local.passwordResetExpiration': { $gt: Date.now() }
@@ -187,7 +185,7 @@ module.exports = function(app, passport) {
 			$set: {
 				'local.password': User.generateHash(password)
 			}
-		}, function (err, user) {
+		}), function (err, user) {
 			ejs.renderFile('views/password-reset-success.ejs', { serverURL: process.env.SERVER_URL }, function(err, html) {
 				if (err || !user) {
 					req.flash('resetPasswordMessage', 'Incorrect email or password reset invalid or expired!');
@@ -286,7 +284,7 @@ module.exports = function(app, passport) {
 		var user            = req.user;
 		user.local.email    = undefined;
 		user.local.password = undefined;
-		user.save(function(err) {
+		dbResult(user.save(), function(err) {
 			res.redirect('/profile');
 		});
 	});
@@ -295,7 +293,7 @@ module.exports = function(app, passport) {
 	app.get('/unlink/twitter', isLoggedIn, function(req, res) {
 		var user           = req.user;
 		user.twitter.token = undefined;
-		user.save(function(err) {
+		dbResult(user.save(), function(err) {
 			res.redirect('/profile');
 		});
 	});
@@ -304,7 +302,7 @@ module.exports = function(app, passport) {
 	app.get('/unlink/google', isLoggedIn, function(req, res) {
 		var user          = req.user;
 		user.google.token = undefined;
-		user.save(function(err) {
+		dbResult(user.save(), function(err) {
 			res.redirect('/profile');
 		});
 	});

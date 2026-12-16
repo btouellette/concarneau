@@ -1,3 +1,4 @@
+const dbResult = require('../db-result');
 /* jslint smarttabs:true */
 // load the things we need
 var mongoose = require('mongoose');
@@ -196,7 +197,7 @@ function completeGame(gamestate) {
 gamestateSchema.methods.drawTile = function(callback, autocomplete) {
 	var gamestate = this;
 	console.log(`[${gamestate.name}] - drawTile entered`);
-	gamestate.populate('unusedTiles placedTiles.tile players.user', function(err, gamestate) {
+	dbResult(gamestate.populate('unusedTiles placedTiles.tile players.user'), function(err, gamestate) {
 		if(err) { console.log('draw tile populate err: ' + err); }
 		console.log(`[${gamestate.name}] - drawTile populated`);
 		// if we're out of tiles score/complete game
@@ -823,7 +824,7 @@ gamestateSchema.methods.drawTile = function(callback, autocomplete) {
 			return;
 		}
 		console.log(`[${gamestate.name}] - saving`);
-		gamestate.save(callback);
+		gamestate.save().then(game => callback(null, game), callback);
 	});
 };
 
@@ -844,7 +845,7 @@ gamestateSchema.methods.initializeNewGame = function(initialUser, friends, expan
 
 	// grab the starting tile and make it the only placed tile
 	var startTilePlaced = new Promise((resolve, reject) => {
-		Tile.findOne({ startingTile: true, expansion: 'base-game' }).exec(function(err, startTile) {
+		dbResult(Tile.findOne({ startingTile: true, expansion: 'base-game' }).exec(), function(err, startTile) {
 			if (err) {
 				console.error(err);
 				reject(err);
@@ -862,7 +863,7 @@ gamestateSchema.methods.initializeNewGame = function(initialUser, friends, expan
 
 	// grab the rest of the tiles and put them in the unplaced list
 	var unusedTilesLoaded = new Promise((resolve, reject) => {
-		Tile.find({ expansion: { $in: expansions }}).exec(function(err, allTiles) {
+		dbResult(Tile.find({ expansion: { $in: expansions }}).exec(), function(err, allTiles) {
 			if (err) {
 				console.error(err);
 				reject(err);
@@ -881,8 +882,7 @@ gamestateSchema.methods.initializeNewGame = function(initialUser, friends, expan
 	});
 
 	Promise.all([userGamesUpdated, startTilePlaced, unusedTilesLoaded]).then(function() {
-		newGame.populate('players.user', 'preferred_color',
-			function(err, newGame) {
+		dbResult(newGame.populate('players.user', 'preferred_color'), function(err, newGame) {
 				if(err) {
 					console.log('error pulling preferred colors: ' + err);
 				} else {
@@ -935,7 +935,7 @@ gamestateSchema.methods.initializeNewGame = function(initialUser, friends, expan
 				}
 			}
 		);
-	});
+	}).catch(callback);
 };
 
 //TODO: remove all autocomplete
@@ -962,7 +962,7 @@ gamestateSchema.methods.placeTile = function(move, callback, autocomplete) {
 	 *     }
 	 * }
 	 */
-	this.populate('activeTile.tile players.user placedTiles.features.cities placedTiles.features.roads placedTiles.features.farms placedTiles.features.cloister', function(err, gamestate) {
+	dbResult(this.populate('activeTile.tile players.user placedTiles.features.cities placedTiles.features.roads placedTiles.features.farms placedTiles.features.cloister'), function(err, gamestate) {
 		if(err) { console.log('place tile populate err: ' + err); }
 		var validPlacement = false;
 		// get the active player
@@ -1013,7 +1013,7 @@ gamestateSchema.methods.placeTile = function(move, callback, autocomplete) {
 		if(validPlacement) {
 			// add tile creating proper north/south/east/west links to the existing placed tiles
 			var newTile = {
-				_id: mongoose.Types.ObjectId(),
+				_id: new mongoose.Types.ObjectId(),
 				tile: gamestate.activeTile.tile,
 				rotation: move.rotation,
 				x: move.placement.x,
@@ -1157,7 +1157,7 @@ gamestateSchema.methods.placeTile = function(move, callback, autocomplete) {
 				}
 			}
 			console.log(`[${activePlayer.username}:${gamestate.name}] - tower handled`);
-			gamestate.populate('placedTiles.tile players.user', function(err, gamestate) {
+			dbResult(gamestate.populate('placedTiles.tile players.user'), function(err, gamestate) {
 				if(err) { console.log('place tile 2 populate err: ' + err); }
 				console.log(`[${activePlayer.username}:${gamestate.name}] - populated gamestate in placeTile 2`);
 				var builderActivated = false;

@@ -1,3 +1,4 @@
+const dbResult = require('./db-result');
 /* jslint smarttabs:true */
 const { TwitterApi } = require('twitter-api-v2');
 var auth = require('../config/auth');
@@ -26,22 +27,22 @@ var twitter = new TwitterApi({
 
 module.exports = function(server, sessionMiddleware) {
 	// if the tile db is empty load in the tiles,
-	Tile.countDocuments({ expansion: 'base-game' }, function(err, count) {
+	dbResult(Tile.countDocuments({ expansion: 'base-game' }), function(err, count) {
 		if(!err && count === 0) {
 			Tile.loadTilesBase();
 		}
 	});
-	Tile.countDocuments({ expansion: 'inns-and-cathedrals' }, function(err, count) {
+	dbResult(Tile.countDocuments({ expansion: 'inns-and-cathedrals' }), function(err, count) {
 		if(!err && count === 0) {
 			Tile.loadTilesIAC();
 		}
 	});
-	Tile.countDocuments({ expansion: 'traders-and-builders' }, function(err, count) {
+	dbResult(Tile.countDocuments({ expansion: 'traders-and-builders' }), function(err, count) {
 		if(!err && count === 0) {
 			Tile.loadTilesTAB();
 		}
 	});
-	Tile.countDocuments({ expansion: 'the-tower' }, function(err, count) {
+	dbResult(Tile.countDocuments({ expansion: 'the-tower' }), function(err, count) {
 		if(!err && count === 0) {
 			Tile.loadTilesTT();
 		}
@@ -144,13 +145,12 @@ module.exports = function(server, sessionMiddleware) {
 			if (!Array.isArray(friends) || friends.length > 5 || !friends.every(validId) ||
 				!Array.isArray(expansions) || !expansions.includes('base-game') ||
 				!expansions.every(value => typeof value === 'string')) return;
-			User.findById(currentUser._id, function(err, currentUser) {
+			dbResult(User.findById(currentUser._id), function(err, currentUser) {
 				if(err) { console.log('new game find user err: ' + err); }
 				var gamestate = new Gamestate(); // create a new gamestate
 				gamestate.initializeNewGame(currentUser, friends, expansions, function() {
-					gamestate.populate('placedTiles.tile activeTile.tile players.user',
-					                   'cities.meepleOffset cloister farms.meepleOffset roads.meepleOffset tower.offset imageURL username',
-						function(err, gamestate) {
+					dbResult(gamestate.populate('placedTiles.tile activeTile.tile players.user',
+					                   'cities.meepleOffset cloister farms.meepleOffset roads.meepleOffset tower.offset imageURL username'), function(err, gamestate) {
 							if(err) { console.log('new game populate err: ' + err); }
 							// get distinct list of user IDs in the game
 							var distinctUserIDs = gamestate.players.map(function(player) { return player.user._id; }).filter(function(value, index, self) {
@@ -172,12 +172,11 @@ module.exports = function(server, sessionMiddleware) {
 		});
 		socket.on('load game', function(gameID) {
 			if (!validId(gameID)) return;
-			Gamestate.findById(gameID, function(err, gamestate) {
+			dbResult(Gamestate.findById(gameID), function(err, gamestate) {
 				if(err) { console.log('load find err: ' + err); }
 				if(gamestate && gamestate.userIsInGame(currentUser)) {
-					gamestate.populate('placedTiles.tile activeTile.tile unusedTiles players.user',
-					                   'cities.meepleOffset farms.meepleOffset roads.meepleOffset cloister tower.offset imageURL username',
-						function(err, gamestate) {
+					dbResult(gamestate.populate('placedTiles.tile activeTile.tile unusedTiles players.user',
+					                   'cities.meepleOffset farms.meepleOffset roads.meepleOffset cloister tower.offset imageURL username'), function(err, gamestate) {
 							if(err) { console.log('load populate err: ' + err); }
 							socket.emit('sending gamestate', gamestate, true);
 						}
@@ -187,14 +186,14 @@ module.exports = function(server, sessionMiddleware) {
 		});
 		socket.on('remove game', function(gameID) {
 			if (!validId(gameID)) return;
-			Gamestate.findOneAndDelete({ _id: gameID, 'players.user': currentUser._id }, function(err, gamestate) {
+			dbResult(Gamestate.findOneAndDelete({ _id: gameID, 'players.user': currentUser._id }), function(err, gamestate) {
 				if(err || !gamestate) {
 					console.log('remove game err: ' + err);
 				} else if(gamestate.userIsInGame(currentUser)) {
-					gamestate.populate('players.user', function(err, gamestate) {
+					dbResult(gamestate.populate('players.user'), function(err, gamestate) {
 						if(err) { console.log('remove game populate err: ' + err); }
 						for(var i = 0; i < gamestate.players.length; i++) {
-							User.findByIdAndUpdate(gamestate.players[i].user, { $pull: { activeGames: gamestate._id }}).exec();
+							User.findByIdAndUpdate(gamestate.players[i].user, { $pull: { activeGames: gamestate._id }}).exec().catch(() => console.error('User update failed'));
 						}
 					});
 				}
@@ -203,7 +202,7 @@ module.exports = function(server, sessionMiddleware) {
 		socket.on('sending move', function(gameID, move, autocomplete) {
 			if (!validId(gameID)) return;
 			console.log(`[${currentUser.username}] - got move`);
-			Gamestate.findById(gameID, function(err, gamestate) {
+			dbResult(Gamestate.findById(gameID), function(err, gamestate) {
 				if(err || !gamestate) {
 					console.log('load find err: ' + err);
 				} else if(move && gamestate.userIsActive(currentUser)) {
@@ -215,9 +214,8 @@ module.exports = function(server, sessionMiddleware) {
 						} else {
 							gamestate.markModified('unusedTiles');
 							gamestate.markModified('activeTile.tile');
-							gamestate.populate('placedTiles.tile activeTile.tile unusedTiles players.user',
-							                   'cities.meepleOffset farms.meepleOffset roads.meepleOffset cloister tower.offset imageURL email_notifications twitter_notifications username local.email facebook.email google.email twitter.username',
-								function(err, gamestate) {
+							dbResult(gamestate.populate('placedTiles.tile activeTile.tile unusedTiles players.user',
+							                   'cities.meepleOffset farms.meepleOffset roads.meepleOffset cloister tower.offset imageURL email_notifications twitter_notifications username local.email facebook.email google.email twitter.username'), function(err, gamestate) {
 									if(err) {
 										console.log('send move populate err: ' + err);
 									} else {
@@ -281,11 +279,11 @@ module.exports = function(server, sessionMiddleware) {
 		});
 		socket.on('add friend', function(username) {
 			if (typeof username !== 'string') return;
-			User.findOne({ username: username }, function(err, user) {
+			dbResult(User.findOne({ username: username }), function(err, user) {
 				if(user) {
 					var friendID = user._id;
 					if(currentUser.friends.indexOf(user._id) === -1) {
-						User.findByIdAndUpdate(currentUser._id, { $addToSet: { friends: user._id }}, function(err, user) {
+						dbResult(User.findByIdAndUpdate(currentUser._id, { $addToSet: { friends: user._id }}), function(err, user) {
 							if(!err && user) {
 								socket.emit('friend added', username, friendID);
 								currentUser = user;
@@ -299,17 +297,17 @@ module.exports = function(server, sessionMiddleware) {
 		});
 		socket.on('remove friend', function(userID) {
 			if (!validId(userID)) return;
-			User.findByIdAndUpdate(currentUser._id, { $pull: { friends: userID }}).exec();
+			User.findByIdAndUpdate(currentUser._id, { $pull: { friends: userID }}).exec().catch(() => console.error('User update failed'));
 		});
 		socket.on('sending message', function(message, gameID) {
 			if (!validId(gameID)) return;
-			Gamestate.findById(gameID, function(err, gamestate) {
+			dbResult(Gamestate.findById(gameID), function(err, gamestate) {
 				if(err) { console.log('message find err: ' + err); }
 				if(gamestate && gamestate.userIsInGame(currentUser)) {
 					// add the message to the gamestate, trimming to 200 characters and limiting message array length to 500
 					message = message.substr(0,200);
-					Gamestate.findByIdAndUpdate(gameID, { $set: { lastModified: new Date() }, $push: { messages: { $each: [{ username: currentUser.username, message: message}], $slice: -500 }}}, function(err, gamestate) {
-						gamestate.populate('players.user', function(err, gamestate) {
+					dbResult(Gamestate.findByIdAndUpdate(gameID, { $set: { lastModified: new Date() }, $push: { messages: { $each: [{ username: currentUser.username, message: message}], $slice: -500 }}}), function(err, gamestate) {
+						dbResult(gamestate.populate('players.user'), function(err, gamestate) {
 							if(err) { console.log('send message populate err: ' + err); }
 							// get distinct list of user IDs in the game
 							var distinctUserIDs = gamestate.players.map(function(player) { return player.user._id; }).filter(function(value, index, self) {
@@ -330,35 +328,35 @@ module.exports = function(server, sessionMiddleware) {
 			});
 		});
 		socket.on('email notification', function(enabled) {
-			User.findByIdAndUpdate(currentUser._id, { $set: { email_notifications: enabled }} , function(err, user) {
+			dbResult(User.findByIdAndUpdate(currentUser._id, { $set: { email_notifications: enabled }}), function(err, user) {
 				if(!err && user) {
 					currentUser = user;
 				}
 			});
 		});
 		socket.on('twitter notification', function(enabled) {
-			User.findByIdAndUpdate(currentUser._id, { $set: { twitter_notifications: enabled }} , function(err, user) {
+			dbResult(User.findByIdAndUpdate(currentUser._id, { $set: { twitter_notifications: enabled }}), function(err, user) {
 				if(!err && user) {
 					currentUser = user;
 				}
 			});
 		});
 		socket.on('sound notification', function(enabled) {
-			User.findByIdAndUpdate(currentUser._id, { $set: { sound_notifications: enabled }} , function(err, user) {
+			dbResult(User.findByIdAndUpdate(currentUser._id, { $set: { sound_notifications: enabled }}), function(err, user) {
 				if(!err && user) {
 					currentUser = user;
 				}
 			});
 		});
 		socket.on('collapsible menu', function(enabled) {
-			User.findByIdAndUpdate(currentUser._id, { $set: { collapsible_menu: enabled }} , function(err, user) {
+			dbResult(User.findByIdAndUpdate(currentUser._id, { $set: { collapsible_menu: enabled }}), function(err, user) {
 				if(!err && user) {
 					currentUser = user;
 				}
 			});
 		});
 		socket.on('dark mode', function(enabled) {
-			User.findByIdAndUpdate(currentUser._id, { $set: { dark_mode: enabled }} , function(err, user) {
+			dbResult(User.findByIdAndUpdate(currentUser._id, { $set: { dark_mode: enabled }}), function(err, user) {
 				if(!err && user) {
 					currentUser = user;
 				}
@@ -366,7 +364,7 @@ module.exports = function(server, sessionMiddleware) {
 		});
 		socket.on('preferred color', function(color) {
 			if (['blue', 'green', 'purple', 'red', 'yellow', 'gray'].indexOf(color) !== -1) {
-				User.findByIdAndUpdate(currentUser._id, { $set: { preferred_color: color }} , function(err, user) {
+				dbResult(User.findByIdAndUpdate(currentUser._id, { $set: { preferred_color: color }}), function(err, user) {
 					if(!err && user) {
 						currentUser = user;
 					}

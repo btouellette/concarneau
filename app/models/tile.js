@@ -1,3 +1,4 @@
+const dbResult = require('../db-result');
 /* jslint smarttabs:true */
 // load the things we need
 var mongoose = require('mongoose');
@@ -44,9 +45,9 @@ var tileSchema = mongoose.Schema({
 
 tileSchema.statics.loadTilesBase = function() {
 	var Tile = this;
-	Tile.remove({ expansion: 'base-game' }, function() {
+	dbResult(Tile.deleteMany({ expansion: 'base-game' }), function() {
 		// Load all the base game tiles into the database
-		Tile.create({
+		dbResult(Tile.create({
 			northEdge: 'city',
 			southEdge: 'field',
 			westEdge: 'road',
@@ -346,15 +347,15 @@ tileSchema.statics.loadTilesBase = function() {
 			imageURL: '/content/images/tiles/base-game/RrC.png',
 			expansion: 'base-game',
 			count: 3
-		}, function(err) { if(err) { console.log('load tiles err: ' + err); } });
+		}), function(err) { if(err) { console.log('load tiles err: ' + err); } });
 	});
 };
 
 tileSchema.statics.loadTilesIAC = function() {
 	var Tile = this;
-	Tile.remove({ expansion: 'inns-and-cathedrals' }, function() {
+	dbResult(Tile.deleteMany({ expansion: 'inns-and-cathedrals' }), function() {
 		// Load all the tiles for the Inns and Cathedrals expansion into the database
-		Tile.create({
+		dbResult(Tile.create({
 			northEdge: 'city',
 			southEdge: 'field',
 			westEdge: 'field',
@@ -578,15 +579,15 @@ tileSchema.statics.loadTilesIAC = function() {
 			imageURL: '/content/images/tiles/inns-and-cathedrals/RrRr.png',
 			expansion: 'inns-and-cathedrals',
 			count: 1
-		}, function(err) { if(err) { console.log('load tiles err: ' + err); } });
+		}), function(err) { if(err) { console.log('load tiles err: ' + err); } });
 	});
 };
 
 tileSchema.statics.loadTilesTAB = function() {
 	var Tile = this;
-	Tile.remove({ expansion: 'traders-and-builders' }, function() {
+	dbResult(Tile.deleteMany({ expansion: 'traders-and-builders' }), function() {
 		// Load all the tiles for the Traders and Builders expansion into the database
-		Tile.create({
+		dbResult(Tile.create({
 			northEdge: 'city',
 			southEdge: 'field',
 			westEdge: 'city',
@@ -897,15 +898,15 @@ tileSchema.statics.loadTilesTAB = function() {
 			imageURL: '/content/images/tiles/traders-and-builders/RRrr.png',
 			expansion: 'traders-and-builders',
 			count: 1
-		}, function(err) { if(err) { console.log('load tiles err: ' + err); } });
+		}), function(err) { if(err) { console.log('load tiles err: ' + err); } });
 	});
 };
 
 tileSchema.statics.loadTilesTT = function() {
 	var Tile = this;
-	Tile.remove({ expansion: 'the-tower' }, function() {
+	dbResult(Tile.deleteMany({ expansion: 'the-tower' }), function() {
 		// Load all the tiles for the Tower expansion into the database
-		Tile.create({
+		dbResult(Tile.create({
 			northEdge: 'city',
 			southEdge: 'field',
 			westEdge: 'field',
@@ -1140,7 +1141,7 @@ tileSchema.statics.loadTilesTT = function() {
 			imageURL: '/content/images/tiles/the-tower/RrRr.2.png',
 			expansion: 'the-tower',
 			count: 1
-		}, function(err) { if(err) { console.log('load tiles err: ' + err); } });
+		}), function(err) { if(err) { console.log('load tiles err: ' + err); } });
 	});
 };
 
