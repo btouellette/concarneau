@@ -14,6 +14,7 @@ var User = require('./models/user');
 //TODO: send error messages back to client if failure and report them back
 //TODO: make sure that all items (current game, friends, etc) are kept in sync, consider just sending user and updating every time the user changes
 //TODO: send e-mail on game start not just on turn start (to active player if not current user)
+const validId = id => typeof id === 'string' && /^[0-9a-f]{24}$/i.test(id);
 var userToSocket = {};
 
 var twitter = new TwitterApi({
@@ -49,6 +50,7 @@ module.exports = function(server, sessionMiddleware) {
 	var wsServer = require('ws').Server;
 	var io = new wsServer({
 		server: server,
+		maxPayload: 64 * 1024,
 		verifyClient: require('./socket-auth')(sessionMiddleware, User, process.env.CONCARNEAU_STAGING === 'true')
 	});
 
@@ -56,14 +58,21 @@ module.exports = function(server, sessionMiddleware) {
 	io.on('connection', function (rawSocket, req) {
 		// wrap the raw socket to dispatch specific events
 		var WrappedSocket = function(rawSocket) {
-			var callbacks = {};
+			var callbacks = Object.create(null);
 			var currentSocket = rawSocket;
 
 			var init = function() {
 				// dispatch to the right handlers
 				currentSocket.onmessage = function(event) {
-					var json = JSON.parse(event.data);
-					dispatch(json.event, json.args);
+					try {
+						const json = JSON.parse(event.data);
+						if (typeof json.event !== 'string' || !Array.isArray(json.args) || json.event === 'disconnect') {
+							return currentSocket.close(1008);
+						}
+						dispatch(json.event, json.args);
+					} catch {
+						currentSocket.close(1007);
+					}
 				};
 
 				currentSocket.onclose = function() { dispatch('disconnect', null); };
@@ -79,6 +88,14 @@ module.exports = function(server, sessionMiddleware) {
 			};
 
 			this.emit = function(event_name, ...event_args) {
+				// Notification addresses and account details stay on the server.
+				if (event_name === 'sending gamestate' || event_name === 'game started') {
+					const game = event_args[0].toObject();
+					for (const player of game.players) {
+						if (player.user) player.user = { _id: player.user._id, username: player.user.username };
+					}
+					event_args[0] = game;
+				}
 				var payload = JSON.stringify({ event: event_name, args: event_args});
 				currentSocket.send(payload); // send JSON data to socket
 				return this;
@@ -124,6 +141,9 @@ module.exports = function(server, sessionMiddleware) {
 		});
 		socket.on('new game', function(friends, expansions) {
 			// pull the user information from the db again in case it has changed since the socket was established
+			if (!Array.isArray(friends) || friends.length > 5 || !friends.every(validId) ||
+				!Array.isArray(expansions) || !expansions.includes('base-game') ||
+				!expansions.every(value => typeof value === 'string')) return;
 			User.findById(currentUser._id, function(err, currentUser) {
 				if(err) { console.log('new game find user err: ' + err); }
 				var gamestate = new Gamestate(); // create a new gamestate
@@ -151,6 +171,7 @@ module.exports = function(server, sessionMiddleware) {
 			});
 		});
 		socket.on('load game', function(gameID) {
+			if (!validId(gameID)) return;
 			Gamestate.findById(gameID, function(err, gamestate) {
 				if(err) { console.log('load find err: ' + err); }
 				if(gamestate && gamestate.userIsInGame(currentUser)) {
@@ -165,7 +186,8 @@ module.exports = function(server, sessionMiddleware) {
 			});
 		});
 		socket.on('remove game', function(gameID) {
-			Gamestate.findByIdAndRemove(gameID, function(err, gamestate) {
+			if (!validId(gameID)) return;
+			Gamestate.findOneAndDelete({ _id: gameID, 'players.user': currentUser._id }, function(err, gamestate) {
 				if(err || !gamestate) {
 					console.log('remove game err: ' + err);
 				} else if(gamestate.userIsInGame(currentUser)) {
@@ -179,6 +201,7 @@ module.exports = function(server, sessionMiddleware) {
 			});
 		});
 		socket.on('sending move', function(gameID, move, autocomplete) {
+			if (!validId(gameID)) return;
 			console.log(`[${currentUser.username}] - got move`);
 			Gamestate.findById(gameID, function(err, gamestate) {
 				if(err || !gamestate) {
@@ -209,7 +232,7 @@ module.exports = function(server, sessionMiddleware) {
 										}
 										console.log(`[${currentUser.username}] - sending notifications`);
 										// send notification to user if the user has changed and they are not actively connected
-										if(!userToSocket[activeUser._id] && activeUser.username !== previousUser.username) {
+										if(activeUser && !userToSocket[activeUser._id] && activeUser.username !== previousUser.username) {
 											var activeEmail = activeUser.local.email || activeUser.google.email || activeUser.facebook.email;
 											// send e-mail notification if we have a valid e-mail and the user has the option enabled
 											if(activeEmail && activeUser.email_notifications) {
@@ -257,6 +280,7 @@ module.exports = function(server, sessionMiddleware) {
 			});
 		});
 		socket.on('add friend', function(username) {
+			if (typeof username !== 'string') return;
 			User.findOne({ username: username }, function(err, user) {
 				if(user) {
 					var friendID = user._id;
@@ -274,9 +298,11 @@ module.exports = function(server, sessionMiddleware) {
 			});
 		});
 		socket.on('remove friend', function(userID) {
+			if (!validId(userID)) return;
 			User.findByIdAndUpdate(currentUser._id, { $pull: { friends: userID }}).exec();
 		});
 		socket.on('sending message', function(message, gameID) {
+			if (!validId(gameID)) return;
 			Gamestate.findById(gameID, function(err, gamestate) {
 				if(err) { console.log('message find err: ' + err); }
 				if(gamestate && gamestate.userIsInGame(currentUser)) {
